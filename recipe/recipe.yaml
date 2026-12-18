@@ -3,7 +3,7 @@ schema_version: 1
 context:
   name: Open3D
   version: "0.20.0"
-  build_number: 7
+  build_number: 8
 
 package:
   name: ${{ name|lower }}
@@ -38,6 +38,9 @@ source:
         - fix-win-minizip.patch
     - fix-requirements-txt.patch
     - fix-missing-memory-include.patch
+    # conda-forge/open3d-feedstock#85 -- since VTK 9.7, vtkClipPolyData emits
+    # quads, so t.geometry.TriangleMesh.clip_plane failed to build a mesh.
+    - fix-clip-plane-triangulate.patch
 
 build:
   number: ${{ build_number }}
@@ -117,6 +120,9 @@ requirements:
     - msgpack-cxx
     - minizip
     - vtk
+    # vtk's CMake config asks for FastFloat 8 but vtk does not pin it, so
+    # fast_float 9 in host makes VTK::fast_float unresolvable at configure time.
+    - fast_float 8.*
     - qt6-main
     - libpng
     - pybind11
@@ -189,6 +195,9 @@ tests:
       - python -c "from importlib.metadata import version; assert version('open3d'); assert version('open3d-cpu')"
   - script:
       - open3d --help
+  # conda-forge/open3d-feedstock#85
+  - script:
+      - python -c "import open3d as o3d; m = o3d.t.geometry.TriangleMesh.from_legacy(o3d.geometry.TriangleMesh.create_sphere()).clip_plane(point=[0, 0, 0], normal=[1, 0, 0]); assert m.triangle.indices.shape[0] > 0"
 
 about:
   summary: Open-source library that supports rapid development of software that deals with 3D data.

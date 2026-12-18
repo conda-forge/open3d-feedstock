@@ -1,0 +1,27 @@
+diff --git a/cpp/open3d/t/geometry/TriangleMesh.cpp b/cpp/open3d/t/geometry/TriangleMesh.cpp
+index 489c302..6342a7b 100644
+--- a/cpp/open3d/t/geometry/TriangleMesh.cpp
++++ b/cpp/open3d/t/geometry/TriangleMesh.cpp
+@@ -16,6 +16,7 @@
+ #include <vtkFillHolesFilter.h>
+ #include <vtkPlane.h>
+ #include <vtkQuadricDecimation.h>
++#include <vtkTriangleFilter.h>
+ 
+ #include <Eigen/Core>
+ #include <algorithm>
+@@ -672,8 +673,12 @@ TriangleMesh TriangleMesh::ClipPlane(const core::Tensor &point,
+     clipper->SetClipFunction(clipPlane);
+     vtkNew<vtkCleanPolyData> cleaner;
+     cleaner->SetInputConnection(clipper->GetOutputPort());
+-    cleaner->Update();
+-    auto clipped_polydata = cleaner->GetOutput();
++    // VTK >= 9.7 vtkClipPolyData emits quads where a plane cuts a triangle;
++    // triangulate so the output can be converted to a TriangleMesh.
++    vtkNew<vtkTriangleFilter> triangulator;
++    triangulator->SetInputConnection(cleaner->GetOutputPort());
++    triangulator->Update();
++    auto clipped_polydata = triangulator->GetOutput();
+     return CreateTriangleMeshFromVtkPolyData(clipped_polydata);
+ }
+ 
